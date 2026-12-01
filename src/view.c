@@ -2369,7 +2369,8 @@ view_toggle_keybinds(struct view *view)
 bool
 view_inhibits_actions(struct view *view, struct wl_list *actions)
 {
-	return view && server.active_view == view && view->inhibits_keybinds && !actions_contain_toggle_keybinds(actions);
+	return view && server.active_view == view && view->inhibits_keybinds &&
+		!actions_contain_toggle_keybinds(actions);
 }
 
 void

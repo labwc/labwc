@@ -393,6 +393,10 @@ edges_find_neighbors(struct border *nearest_edges, struct view *view,
 		if (v == view || v->minimized || !output_is_usable(v->output)) {
 			continue;
 		}
+		if (server.input_mode == LAB_INPUT_STATE_RESIZE
+				&& interactive_coupled_from_view(v)) {
+			continue;
+		}
 
 		enum lab_edge edges_visible =
 			ignore_hidden ? v->edges_visible : LAB_EDGES_ALL;

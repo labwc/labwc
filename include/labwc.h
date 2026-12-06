@@ -147,6 +147,13 @@ struct seat {
 	struct wl_listener new_virtual_keyboard;
 };
 
+struct coupled_resize_view {
+	struct wl_list link;
+	struct view *view;
+	struct wlr_box grab_box;
+	enum lab_edge resize_edges;
+};
+
 struct server {
 	uint32_t wlr_version;
 
@@ -220,6 +227,7 @@ struct server {
 	/* View geometry when interactive move/resize is requested */
 	struct wlr_box grab_box;
 	enum lab_edge resize_edges;
+	struct wl_list coupled_resize_views; /* struct coupled_resize_view.link */
 
 	/*
 	 * 'active_view' is generally the view with keyboard-focus, updated with
@@ -449,6 +457,7 @@ void interactive_begin(struct view *view, enum input_mode mode,
 	enum lab_edge edges);
 void interactive_finish(struct view *view);
 void interactive_cancel(struct view *view);
+struct coupled_resize_view *interactive_coupled_from_view(struct view *view);
 
 /**
  * Returns the edge to snap a window to.

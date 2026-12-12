@@ -71,6 +71,7 @@ struct workspace_config {
 struct rcxml {
 	/* from command line */
 	char *config_dir;
+	char *config_home;
 	char *config_file;
 	bool merge_config;
 

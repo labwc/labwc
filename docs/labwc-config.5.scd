@@ -32,7 +32,9 @@ system-wide configurations, with conflicts favoring the user-specific
 alternative.
 
 The configuration directory location can be overridden with the -C command line
-option.
+option. The user-level config home can be overridden with the -B command line
+option, which works with -m|--merge-config to merge user config files from
+the specified location with system-wide config files from the XDG config dirs.
 
 All configuration and theme files except autostart and shutdown are re-loaded on
 receiving signal SIGHUP.

@@ -38,6 +38,12 @@ the `--exit` and `--reconfigure` options use.
 *-C, --config-dir* <config-directory>
 	Specify a config directory
 
+*-B, --config-home* <config-home>
+	Specify a config home directory (user-level config directory).
+	This works together with *-m, --merge-config* to merge user config
+	files from this location with system-wide config files from
+	*${XDG_CONFIG_DIRS:-/etc/xdg}/labwc*.
+
 *-d, --debug*
 	Enable full logging, including debug information. See *ENVIRONMENT
 	VARIABLES* section below for further options.

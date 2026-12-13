@@ -60,6 +60,16 @@ update_focus(void *data)
 {
 	struct session_lock_output *output = data;
 	cursor_update_focus();
+
+	/*
+	 * Gracefully handle situation where session is locked (e.g. with
+	 * swaylock) and an output is disabled immediately afterwards.
+	 * See: https://github.com/labwc/labwc/issues/3824
+	 */
+	if (!output->surface || !output->surface->surface) {
+		return;
+	}
+
 	if (!output->manager->focused) {
 		focus_surface(output->manager, output->surface->surface);
 	}
@@ -77,8 +87,7 @@ handle_surface_map(struct wl_listener *listener, void *data)
 	 * wlroots at this moment and get_cursor_context() returns NULL as a
 	 * buffer has not been actually attached to the surface.
 	 */
-	wl_event_loop_add_idle(
-		server.wl_event_loop, update_focus, output);
+	wl_event_loop_add_idle(server.wl_event_loop, update_focus, output);
 }
 
 static void

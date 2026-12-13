@@ -59,6 +59,16 @@ static void
 update_focus(void *data)
 {
 	struct session_lock_output *output = data;
+
+	/*
+	 * The map-handler sets a wl_event_loop_add_idle() to call this
+	 * function. So, if session_lock_output is freed before this idle runs,
+	 * we shouldn't process any further at this point.
+	 */
+	if (!output) {
+		return;
+	}
+
 	cursor_update_focus();
 
 	/*
@@ -174,7 +184,7 @@ session_lock_output_destroy(struct session_lock_output *output)
 	wl_list_remove(&output->destroy.link);
 	wl_list_remove(&output->link);
 	wl_event_source_remove(output->blank_timer);
-	free(output);
+	zfree(output);
 }
 
 static void

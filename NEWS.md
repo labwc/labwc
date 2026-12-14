@@ -111,6 +111,9 @@ There are some regression warnings worth noting for the switch to wlroots 0.20:
 
 ### Added
 
+- Optionally hide cursor after a period of inactivity with associated
+  config options `<mouse><hideCursor>` and `<mouse><hideCursorDelay>`
+  [#3688] @seamannnn
 - Add config option `<regions dropIndicator="">` and several theme options for
   for the new `region-drop-indicator`. @elviosak [#3790]
 - Add fullscreen actions `SetFullscreen` and `UnsetFullscreen`. Also add
@@ -120,8 +123,22 @@ There are some regression warnings worth noting for the switch to wlroots 0.20:
 
 ### Fixed
 
+- Fix intermittent issue with layer-shell top layer surface visibility relating
+  to unmapped fullscreen window whilst output is powered off [#3833] @johanmalm
+- Fix theoretical UAF in session-lock `wl_event_loop_add_idle()` callback
+  [#3830] @johanmalm @elviosak
+- Fix rare segfaults on disabling outputs [#3825] @johanmalm @Zniece
+- Fix intermitten abort() with on-screen keyboard whose layer surface is
+  torn down and rebuilt every time its layout changes or it is resized. [#3826]
+  @johanmalm @willthehuman
+- Restrict ToggleKeybinds action inhibition to focused windows so that keyboard
+  focus can be given to a client by clicking on it [#3814] [#3816] @gabezal
+- Fix crash that happens in nested labwc when disabling/enabling output with
+  wlr-randr [#3811] @elviosak
+- Fix window-switcher edge-case by not skipping the first window when all
+  windows are minimized [#3803] @elviosak
 - Put windows snapped to regions on the correct output on un-suspend. @elviosak
-  [#3778] [#3789]
+  [#3778] [#3807]
 - Set `XDG_TOPLEVEL_STATE_SUSPENDED` when changing workspaces to avoid
   unnecessarily re-painting windows and to make QWindow::isExposed() work.
   @johanmalm @ravi-arnan [#3747] [#3787]
@@ -3513,6 +3530,7 @@ Compile with wlroots 0.12.0 and wayland-server >=1.16
 [#3667]: https://github.com/labwc/labwc/pull/3667
 [#3683]: https://github.com/labwc/labwc/pull/3683
 [#3685]: https://github.com/labwc/labwc/pull/3685
+[#3688]: https://github.com/labwc/labwc/pull/3688
 [#3690]: https://github.com/labwc/labwc/pull/3690
 [#3697]: https://github.com/labwc/labwc/pull/3697
 [#3700]: https://github.com/labwc/labwc/pull/3700
@@ -3545,6 +3563,14 @@ Compile with wlroots 0.12.0 and wayland-server >=1.16
 [#3786]: https://github.com/labwc/labwc/pull/3786
 [#3787]: https://github.com/labwc/labwc/pull/3787
 [#3788]: https://github.com/labwc/labwc/pull/3788
-[#3789]: https://github.com/labwc/labwc/pull/3789
 [#3790]: https://github.com/labwc/labwc/pull/3790
 [#3792]: https://github.com/labwc/labwc/pull/3792
+[#3803]: https://github.com/labwc/labwc/pull/3803
+[#3807]: https://github.com/labwc/labwc/pull/3807
+[#3811]: https://github.com/labwc/labwc/pull/3811
+[#3814]: https://github.com/labwc/labwc/pull/3814
+[#3816]: https://github.com/labwc/labwc/pull/3816
+[#3825]: https://github.com/labwc/labwc/pull/3825
+[#3826]: https://github.com/labwc/labwc/pull/3826
+[#3830]: https://github.com/labwc/labwc/pull/3830
+[#3833]: https://github.com/labwc/labwc/pull/3833

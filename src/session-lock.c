@@ -55,6 +55,18 @@ refocus_output(struct session_lock_output *output)
 	focus_surface(output->manager, NULL);
 }
 
+static bool
+is_still_valid(struct session_lock_output *session_lock_output)
+{
+	struct session_lock_output *iter;
+	wl_list_for_each(iter, &server.session_lock_manager->lock_outputs, link) {
+		if (iter == session_lock_output) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static void
 update_focus(void *data)
 {
@@ -65,7 +77,7 @@ update_focus(void *data)
 	 * function. So, if session_lock_output is freed before this idle runs,
 	 * we shouldn't process any further at this point.
 	 */
-	if (!output) {
+	if (!is_still_valid(output)) {
 		return;
 	}
 
@@ -277,6 +289,7 @@ session_lock_destroy(struct session_lock_manager *manager)
 {
 	struct session_lock_output *lock_output, *next;
 	wl_list_for_each_safe(lock_output, next, &manager->lock_outputs, link) {
+		/* Node destruction destroys the whole lock output */
 		wlr_scene_node_destroy(&lock_output->tree->node);
 	}
 	if (manager->lock) {

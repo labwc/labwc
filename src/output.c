@@ -1327,6 +1327,13 @@ handle_output_power_manager_set_mode(struct wl_listener *listener, void *data)
 		 * isn't invisible on the newly enabled output.
 		 */
 		cursor_update_image(&server.seat);
+
+		/*
+		 * Handle case where a fullscreen window has unmapped whilst the
+		 * output was disabled. In this scenario, layer-shell clients,
+		 * like panels, in the top layer need to be made visible again.
+		 */
+		desktop_update_top_layer_visibility();
 		break;
 	}
 }

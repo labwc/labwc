@@ -5,6 +5,7 @@
 #include "common/border.h"
 #include "common/lab-scene-rect.h"
 #include "config/rcxml.h"
+#include "labwc.h"
 #include "resize-indicator.h"
 #include "ssd.h"
 #include "theme.h"
@@ -50,7 +51,9 @@ resize_outlines_update(struct view *view, struct wlr_box new_geo)
 
 	outlines->view_geo = new_geo;
 
-	resize_indicator_update(view);
+	if (view == server.grabbed_view) {
+		resize_indicator_update(view);
+	}
 }
 
 void

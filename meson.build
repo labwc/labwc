@@ -43,7 +43,7 @@ add_project_arguments(cc.get_supported_arguments([
 ]), language: 'c')
 
 version='"@0@"'.format(meson.project_version())
-if fs.is_dir('.git')
+if fs.exists('.git')
   git = find_program('git', native: true, required: false)
   if git.found()
     git_commit = run_command([git, 'describe', '--dirty'], check: false)

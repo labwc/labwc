@@ -1269,7 +1269,14 @@ xwayland_update_workarea(void)
 
 	struct output *output;
 	wl_list_for_each(output, &server.outputs, link) {
-		if (!output_is_usable(output)) {
+		/*
+		 * Do not use output_is_usable() here because an output powered
+		 * off via wlr-output-power-management has enabled == false but
+		 * remains in the output layout with a valid usable_area.
+		 */
+		if (!output->scene_output
+				|| !wlr_output_layout_get(server.output_layout,
+					output->wlr_output)) {
 			continue;
 		}
 
@@ -1318,6 +1325,7 @@ xwayland_update_workarea(void)
 		.height = workarea_bottom - workarea_top,
 	};
 	wlr_xwayland_set_workareas(server.xwayland, &workarea, 1);
+	xwayland_flush();
 }
 
 void

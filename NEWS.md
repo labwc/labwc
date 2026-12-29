@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog]
 
 | Date       | All Changes   | wlroots version | lines-of-code |
 |------------|---------------|-----------------|---------------|
+| 2026-12-29 | [0.20.4]      | 0.20.3          | 29157         |
 | 2026-10-30 | [0.20.3]      | 0.20.2          | 28822         |
 | 2026-08-21 | [0.20.2]      | 0.20.2          | 28553         |
 | 2026-06-15 | [0.20.1]      | 0.20.1          | 28337         |
@@ -49,6 +50,7 @@ The format is based on [Keep a Changelog]
 | 2021-03-05 | [0.1.0]       | 0.12.0          | 4627          |
 
 [unreleased]: NEWS.md#unreleased
+[0.20.4]: NEWS.md#0204---2026-12-29
 [0.20.3]: NEWS.md#0203---2026-10-30
 [0.20.2]: NEWS.md#0202---2026-08-21
 [0.20.1]: NEWS.md#0201---2026-06-15
@@ -108,6 +110,10 @@ There are some regression warnings worth noting for the switch to wlroots 0.20:
 ## unreleased
 
 [unreleased-commits]
+
+## 0.20.4 - 2026-12-29
+
+[0.20.4-commits]
 
 ### Added
 
@@ -2931,7 +2937,8 @@ Compile with wlroots 0.12.0 and wayland-server >=1.16
   ShowMenu
 
 [Keep a Changelog]: https://keepachangelog.com/en/1.0.0/
-[unreleased-commits]: https://github.com/labwc/labwc/compare/0.20.3...HEAD
+[unreleased-commits]: https://github.com/labwc/labwc/compare/0.20.4...HEAD
+[0.20.4-commits]: https://github.com/labwc/labwc/compare/0.20.3...0.20.4
 [0.20.3-commits]: https://github.com/labwc/labwc/compare/0.20.2...0.20.3
 [0.20.2-commits]: https://github.com/labwc/labwc/compare/0.20.1...0.20.2
 [0.20.1-commits]: https://github.com/labwc/labwc/compare/0.20.0...0.20.1

@@ -628,6 +628,32 @@ get_unused_output_id_bit(void)
 }
 
 static void
+set_nested_output_title(struct wlr_output *wlr_output)
+{
+	bool is_wl = wlr_output_is_wl(wlr_output);
+	bool is_x11 = false;
+#if WLR_HAS_X11_BACKEND
+	is_x11 = wlr_output_is_x11(wlr_output);
+#endif
+	if (!is_wl && !is_x11) {
+		return;
+	}
+
+	GString *title = g_string_new(server.title_fmt);
+	g_string_replace(title, "%o", wlr_output->name, 0);
+	if (is_wl) {
+		wlr_wl_output_set_title(wlr_output, title->str);
+		wlr_wl_output_set_app_id(wlr_output, "labwc");
+	}
+#if WLR_HAS_X11_BACKEND
+	if (is_x11) {
+		wlr_x11_output_set_title(wlr_output, title->str);
+	}
+#endif
+	g_string_free(title, TRUE);
+}
+
+static void
 handle_new_output(struct wl_listener *listener, void *data)
 {
 	/*
@@ -655,13 +681,7 @@ handle_new_output(struct wl_listener *listener, void *data)
 		return;
 	}
 
-	if (wlr_output_is_wl(wlr_output)) {
-		GString *title = g_string_new(server.title_fmt);
-		g_string_replace(title, "%o", wlr_output->name, 0);
-		wlr_wl_output_set_title(wlr_output, title->str);
-		g_string_free(title, TRUE);
-		wlr_wl_output_set_app_id(wlr_output, "labwc");
-	}
+	set_nested_output_title(wlr_output);
 
 	/*
 	 * We offer any display as available for lease, some apps like

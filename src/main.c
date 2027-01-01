@@ -211,6 +211,7 @@ main(int argc, char *argv[])
 			exit(0);
 		case 'm':
 			rc.merge_config = true;
+			setenv("LABWC_CONFIG_MERGE", "1", 1);
 			break;
 		case 'r':
 			send_signal_to_labwc_pid(SIGHUP);

@@ -35,6 +35,7 @@ enum {
 static const struct option long_options[] = {
 	{"config", required_argument, NULL, 'c'},
 	{"config-dir", required_argument, NULL, 'C'},
+	{"config-home", required_argument, NULL, 'B'},
 	{"debug", no_argument, NULL, 'd'},
 	{"exit", no_argument, NULL, 'e'},
 	{"help", no_argument, NULL, 'h'},
@@ -53,6 +54,7 @@ static const char labwc_usage[] =
 "Usage: labwc [options...]\n"
 "  -c, --config <file>      Specify config file (with path)\n"
 "  -C, --config-dir <dir>   Specify config directory\n"
+"  -B, --config-home <dir>  Specify config home\n"
 "  -d, --debug              Enable full logging, including debug information\n"
 "  -e, --exit               Exit the compositor\n"
 "  -h, --help               Show help message and quit\n"
@@ -187,7 +189,7 @@ main(int argc, char *argv[])
 	int c;
 	while (1) {
 		int index = 0;
-		c = getopt_long(argc, argv, "c:C:dehmrs:S:t:vV", long_options, &index);
+		c = getopt_long(argc, argv, "c:C:B:dehmrs:S:t:vV", long_options, &index);
 		if (c == -1) {
 			break;
 		}
@@ -198,6 +200,9 @@ main(int argc, char *argv[])
 		case 'C':
 			rc.config_dir = optarg;
 			break;
+		case 'B':
+			rc.config_home = optarg;
+			break;
 		case 'd':
 			verbosity = WLR_DEBUG;
 			break;
@@ -206,6 +211,7 @@ main(int argc, char *argv[])
 			exit(0);
 		case 'm':
 			rc.merge_config = true;
+			setenv("LABWC_CONFIG_MERGE", "1", 1);
 			break;
 		case 'r':
 			send_signal_to_labwc_pid(SIGHUP);

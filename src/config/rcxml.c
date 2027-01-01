@@ -2106,6 +2106,7 @@ rcxml_read(const char *filename)
 	 * If merging, we iterate backwards (least important XDG Base Dir first)
 	 * and keep going.
 	 */
+	struct buf labwc_config_rcxml = BUF_INIT;
 	for (struct wl_list *elm = iter(&paths); elm != &paths; elm = iter(elm)) {
 		struct path *path = wl_container_of(elm, path, link);
 		struct buf b = buf_from_file(path->string);
@@ -2116,6 +2117,16 @@ rcxml_read(const char *filename)
 		nag_log(WLR_INFO, "read config file %s", path->string);
 
 		rcxml_parse_xml(&b);
+
+		/*
+		 * Build colon-separated environment variable to let clients
+		 * know what rc.xml files were used.
+		 */
+		if (labwc_config_rcxml.len) {
+			buf_add(&labwc_config_rcxml, ":");
+		}
+		buf_add(&labwc_config_rcxml, path->string);
+
 		buf_reset(&b);
 		if (!should_merge_config) {
 			break;
@@ -2124,6 +2135,9 @@ rcxml_read(const char *filename)
 	paths_destroy(&paths);
 	post_processing();
 	validate();
+
+	setenv("LABWC_CONFIG_RCXML", labwc_config_rcxml.data, 1);
+	buf_reset(&labwc_config_rcxml);
 }
 
 void

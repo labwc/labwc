@@ -9,6 +9,7 @@
 #include <glib.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "common/buf.h"
 #include "common/list.h"
 #include "common/mem.h"
@@ -106,12 +107,22 @@ find_dir(struct ctx *ctx)
 		buf_clear(&prefix);
 
 		/*
+		 * Step 1: Set the 'prefix'
+		 *
 		 * Replace (rather than augment) $HOME/.config with
 		 * $XDG_CONFIG_HOME if defined, and so on for the other
 		 * XDG Base Directories.
+		 *
+		 * The -B|--config-home command line option takes precedence
+		 * over $XDG_CONFIG_HOME without the side-effect of modifying
+		 * the environment (which would affect all clients).
 		 */
 		char *pfxenv = getenv(d.prefix);
-		buf_add(&prefix, pfxenv ? pfxenv : d.default_prefix);
+		if (rc.config_home && !strcmp(d.prefix, "XDG_CONFIG_HOME")) {
+			buf_add(&prefix, rc.config_home);
+		} else {
+			buf_add(&prefix, pfxenv ? pfxenv : d.default_prefix);
+		}
 		if (!prefix.len) {
 			continue;
 		}
@@ -120,6 +131,8 @@ find_dir(struct ctx *ctx)
 		buf_expand_shell_variables(&prefix);
 
 		/*
+		 * Step 2: Add path(s) to ctx->list
+		 *
 		 * Respect that $XDG_DATA_DIRS can contain multiple colon
 		 * separated paths and that we have structured the
 		 * .default_prefix in the same way.

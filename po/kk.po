@@ -8,7 +8,7 @@ msgstr ""
 "Project-Id-Version: labwc\n"
 "Report-Msgid-Bugs-To: https://github.com/labwc/labwc/issues\n"
 "POT-Creation-Date: 2024-09-19 21:09+1000\n"
-"PO-Revision-Date: 2026-01-18 21:01+0000\n"
+"PO-Revision-Date: 2027-01-01 05:30+0000\n"
 "Last-Translator: Baurzhan Muftakhidinov <baurthefirst@gmail.com>\n"
 "Language-Team: Kazakh <https://translate.lxqt-project.org/projects/labwc/"
 "labwc/kk/>\n"
@@ -21,7 +21,7 @@ msgstr ""
 
 #: src/menu/menu.c:1016
 msgid "Go there..."
-msgstr "Онда бару..."
+msgstr "Жұмыс кеңістігіне ауысу..."
 
 #: src/menu/menu.c:1034
 msgid "Terminal"
@@ -41,7 +41,7 @@ msgstr "Қайыру"
 
 #: src/menu/menu.c:1058
 msgid "Maximize"
-msgstr "Жазық қылу"
+msgstr "Жаю"
 
 #: src/menu/menu.c:1060
 msgid "Fullscreen"
@@ -49,7 +49,7 @@ msgstr "Толық экран"
 
 #: src/menu/menu.c:1062
 msgid "Roll Up/Down"
-msgstr "Жоғары/Төмен жинау"
+msgstr "Атау жолағына жинау/қайта ашу"
 
 #: src/menu/menu.c:1064
 msgid "Decorations"
@@ -57,7 +57,7 @@ msgstr "Безендірулер"
 
 #: src/menu/menu.c:1066
 msgid "Always on Top"
-msgstr "Әрқашан жоғарыда"
+msgstr "Әрқашан үстінде"
 
 #: src/menu/menu.c:1071
 msgid "Move Left"
@@ -69,11 +69,11 @@ msgstr "Оңға жылжыту"
 
 #: src/menu/menu.c:1083
 msgid "Always on Visible Workspace"
-msgstr "Әрқашан көрінетін жұмыс орнында"
+msgstr "Әрқашан көрініп тұрған жұмыс кеңістігінде"
 
 #: src/menu/menu.c:1086
 msgid "Workspace"
-msgstr "Жұмыс орны"
+msgstr "Жұмыс кеңістігі"
 
 #: src/menu/menu.c:1089
 msgid "Close"

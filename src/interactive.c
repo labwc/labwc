@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #include <assert.h>
+#include <stdlib.h>
 #include <wlr/types/wlr_cursor.h>
+#include <wlr/types/wlr_scene.h>
+#include "common/lab-scene-rect.h"
+#include "common/macros.h"
+#include "common/mem.h"
 #include "config/rcxml.h"
 #include "edges.h"
 #include "input/keyboard.h"
@@ -8,8 +13,231 @@
 #include "output.h"
 #include "regions.h"
 #include "resize-indicator.h"
+#include "ssd.h"
 #include "view.h"
 #include "window-rules.h"
+
+#define COUPLED_BORDER_TOLERANCE 2
+
+struct coupled_resize_view *
+interactive_coupled_from_view(struct view *view)
+{
+	struct coupled_resize_view *coupled;
+	wl_list_for_each(coupled, &server.coupled_resize_views, link) {
+		if (coupled->view == view) {
+			return coupled;
+		}
+	}
+	return NULL;
+}
+
+static void
+coupled_resize_view_destroy(struct coupled_resize_view *coupled)
+{
+	if (coupled->view->resize_outlines.rect) {
+		wlr_scene_node_set_enabled(
+			&coupled->view->resize_outlines.rect->tree->node, false);
+	}
+	wl_list_remove(&coupled->link);
+	free(coupled);
+}
+
+static void
+interactive_coupled_remove(struct view *view)
+{
+	struct coupled_resize_view *coupled = interactive_coupled_from_view(view);
+	if (coupled) {
+		coupled_resize_view_destroy(coupled);
+	}
+}
+
+static void
+interactive_coupled_clear(void)
+{
+	struct coupled_resize_view *coupled, *tmp;
+	wl_list_for_each_safe(coupled, tmp, &server.coupled_resize_views, link) {
+		coupled_resize_view_destroy(coupled);
+	}
+}
+
+static bool
+borders_adjacent(int dist)
+{
+	if (abs(dist) <= COUPLED_BORDER_TOLERANCE) {
+		return true;
+	}
+	if (rc.gap > 0 && abs(dist - rc.gap) <= COUPLED_BORDER_TOLERANCE) {
+		return true;
+	}
+	return false;
+}
+
+static bool
+ranges_overlap(int a1, int a2, int b1, int b2)
+{
+	return MAX(a1, b1) < MIN(a2, b2);
+}
+
+static bool
+view_can_couple_resize(struct view *candidate, struct view *grabbed)
+{
+	if (candidate == grabbed || candidate->minimized
+			|| candidate->shaded || candidate->fullscreen) {
+		return false;
+	}
+	if (candidate->output != grabbed->output
+			|| !output_is_usable(candidate->output)) {
+		return false;
+	}
+	if (window_rules_get_property(candidate, "fixedPosition") == LAB_PROP_TRUE
+			|| view_has_strut_partial(candidate)) {
+		return false;
+	}
+	return true;
+}
+
+static void
+interactive_coupled_add(struct view *view, enum lab_edge edges)
+{
+	struct coupled_resize_view *coupled = znew(*coupled);
+	coupled->view = view;
+	coupled->grab_box = view->current;
+	coupled->resize_edges = edges;
+	wl_list_insert(server.coupled_resize_views.prev, &coupled->link);
+}
+
+static void
+interactive_coupled_find(struct view *view)
+{
+	interactive_coupled_clear();
+	edges_calculate_visibility(view);
+
+	struct wlr_box a = ssd_max_extents(view);
+	enum lab_edge edge_x = server.resize_edges & LAB_EDGES_LEFT_RIGHT;
+	enum lab_edge edge_y = server.resize_edges & LAB_EDGES_TOP_BOTTOM;
+
+	enum lab_edge opp_x = LAB_EDGE_NONE;
+	if (edge_x == LAB_EDGE_LEFT) {
+		opp_x = LAB_EDGE_RIGHT;
+	} else if (edge_x == LAB_EDGE_RIGHT) {
+		opp_x = LAB_EDGE_LEFT;
+	}
+
+	enum lab_edge opp_y = LAB_EDGE_NONE;
+	if (edge_y == LAB_EDGE_TOP) {
+		opp_y = LAB_EDGE_BOTTOM;
+	} else if (edge_y == LAB_EDGE_BOTTOM) {
+		opp_y = LAB_EDGE_TOP;
+	}
+
+	bool has_coupled_x = false;
+	bool has_coupled_y = false;
+
+	struct view *v;
+	for_each_view(v, &server.views, LAB_VIEW_CRITERIA_CURRENT_WORKSPACE) {
+		if (!view_can_couple_resize(v, view)) {
+			continue;
+		}
+
+		struct wlr_box b = ssd_max_extents(v);
+		enum lab_edge v_edges = LAB_EDGE_NONE;
+
+		if (opp_x != LAB_EDGE_NONE && (v->edges_visible & opp_x)) {
+			int dist_x = (edge_x == LAB_EDGE_RIGHT)
+				? (b.x - (a.x + a.width))
+				: (a.x - (b.x + b.width));
+			if (borders_adjacent(dist_x)
+					&& ranges_overlap(a.y, a.y + a.height,
+						b.y, b.y + b.height)) {
+				v_edges |= opp_x;
+				has_coupled_x = true;
+			}
+		}
+
+		if (opp_y != LAB_EDGE_NONE && (v->edges_visible & opp_y)) {
+			int dist_y = (edge_y == LAB_EDGE_BOTTOM)
+				? (b.y - (a.y + a.height))
+				: (a.y - (b.y + b.height));
+			if (borders_adjacent(dist_y)
+					&& ranges_overlap(a.x, a.x + a.width,
+						b.x, b.x + b.width)) {
+				v_edges |= opp_y;
+				has_coupled_y = true;
+			}
+		}
+
+		if (v_edges != LAB_EDGE_NONE) {
+			interactive_coupled_add(v, v_edges);
+		}
+	}
+
+	/*
+	 * When dragging an interior corner shared across both axes (e.g. a
+	 * 3-window T-junction or 2x2 grid), also couple the aligned edges on
+	 * orthogonal neighbors and any diagonal quadrant neighbor.
+	 */
+	if (has_coupled_x && has_coupled_y) {
+		int a_edge_x = (edge_x == LAB_EDGE_RIGHT) ? (a.x + a.width) : a.x;
+		int a_edge_y = (edge_y == LAB_EDGE_BOTTOM) ? (a.y + a.height) : a.y;
+
+		struct coupled_resize_view *coupled;
+		wl_list_for_each(coupled, &server.coupled_resize_views, link) {
+			struct wlr_box b = ssd_max_extents(coupled->view);
+			if ((coupled->resize_edges & opp_x)
+					&& !(coupled->resize_edges & LAB_EDGES_TOP_BOTTOM)
+					&& (coupled->view->edges_visible & edge_y)) {
+				int b_edge_y = (edge_y == LAB_EDGE_BOTTOM)
+					? (b.y + b.height) : b.y;
+				if (abs(b_edge_y - a_edge_y) <= COUPLED_BORDER_TOLERANCE) {
+					coupled->resize_edges |= edge_y;
+				}
+			}
+			if ((coupled->resize_edges & opp_y)
+					&& !(coupled->resize_edges & LAB_EDGES_LEFT_RIGHT)
+					&& (coupled->view->edges_visible & edge_x)) {
+				int b_edge_x = (edge_x == LAB_EDGE_RIGHT)
+					? (b.x + b.width) : b.x;
+				if (abs(b_edge_x - a_edge_x) <= COUPLED_BORDER_TOLERANCE) {
+					coupled->resize_edges |= edge_x;
+				}
+			}
+		}
+
+		for_each_view(v, &server.views, LAB_VIEW_CRITERIA_CURRENT_WORKSPACE) {
+			if (!view_can_couple_resize(v, view)
+					|| interactive_coupled_from_view(v)) {
+				continue;
+			}
+			if (!(v->edges_visible & opp_x) || !(v->edges_visible & opp_y)) {
+				continue;
+			}
+			struct wlr_box b = ssd_max_extents(v);
+			int dist_x = (edge_x == LAB_EDGE_RIGHT)
+				? (b.x - (a.x + a.width))
+				: (a.x - (b.x + b.width));
+			int dist_y = (edge_y == LAB_EDGE_BOTTOM)
+				? (b.y - (a.y + a.height))
+				: (a.y - (b.y + b.height));
+			if (borders_adjacent(dist_x) && borders_adjacent(dist_y)) {
+				interactive_coupled_add(v, opp_x | opp_y);
+			}
+		}
+	}
+
+	struct coupled_resize_view *coupled;
+	wl_list_for_each(coupled, &server.coupled_resize_views, link) {
+		enum view_axis maximized = coupled->view->maximized;
+		if (coupled->resize_edges & LAB_EDGES_LEFT_RIGHT) {
+			maximized &= ~VIEW_AXIS_HORIZONTAL;
+		}
+		if (coupled->resize_edges & LAB_EDGES_TOP_BOTTOM) {
+			maximized &= ~VIEW_AXIS_VERTICAL;
+		}
+		view_set_maximized(coupled->view, maximized);
+		view_set_untiled(coupled->view);
+		coupled->grab_box = coupled->view->current;
+	}
+}
 
 /*
  *   pos_old  pos_cursor
@@ -155,6 +383,7 @@ interactive_begin(struct view *view, enum input_mode mode, enum lab_edge edges)
 		}
 		view_set_maximized(view, maximized);
 		view_set_untiled(view);
+		interactive_coupled_find(view);
 		cursor_shape = cursor_get_from_edge(server.resize_edges);
 		break;
 	}
@@ -186,7 +415,7 @@ interactive_begin(struct view *view, enum input_mode mode, enum lab_edge edges)
 	if (rc.resize_indicator) {
 		resize_indicator_show(view);
 	}
-	if (rc.window_edge_strength) {
+	if (rc.window_edge_strength && mode != LAB_INPUT_STATE_RESIZE) {
 		edges_calculate_visibility(view);
 	}
 	if (!seat->region_prevent_snap && mode == LAB_INPUT_STATE_MOVE) {
@@ -344,10 +573,13 @@ interactive_cancel(struct view *view)
 {
 	assert(view);
 
+	interactive_coupled_remove(view);
+
 	if (server.grabbed_view != view) {
 		return;
 	}
 
+	interactive_coupled_clear();
 	server.grabbed_view = NULL;
 
 	/*

@@ -378,6 +378,161 @@ process_cursor_resize(uint32_t time)
 			server.grab_box.width - new_view_geo.width;
 	}
 
+	if (!wl_list_empty(&server.coupled_resize_views)) {
+		int eff_dx = 0;
+		int eff_dy = 0;
+		if (server.resize_edges & LAB_EDGE_LEFT) {
+			eff_dx = new_view_geo.x - server.grab_box.x;
+		} else if (server.resize_edges & LAB_EDGE_RIGHT) {
+			eff_dx = new_view_geo.width - server.grab_box.width;
+		}
+		if (server.resize_edges & LAB_EDGE_TOP) {
+			eff_dy = new_view_geo.y - server.grab_box.y;
+		} else if (server.resize_edges & LAB_EDGE_BOTTOM) {
+			eff_dy = new_view_geo.height - server.grab_box.height;
+		}
+
+		bool clamped_x = false;
+		bool clamped_y = false;
+		struct coupled_resize_view *coupled;
+		wl_list_for_each(coupled, &server.coupled_resize_views, link) {
+			int test_w = coupled->grab_box.width;
+			int test_h = coupled->grab_box.height;
+			if (coupled->resize_edges & LAB_EDGE_LEFT) {
+				test_w -= eff_dx;
+			} else if (coupled->resize_edges & LAB_EDGE_RIGHT) {
+				test_w += eff_dx;
+			}
+			if (coupled->resize_edges & LAB_EDGE_TOP) {
+				test_h -= eff_dy;
+			} else if (coupled->resize_edges & LAB_EDGE_BOTTOM) {
+				test_h += eff_dy;
+			}
+			view_adjust_size(coupled->view, &test_w, &test_h);
+
+			if ((coupled->resize_edges & LAB_EDGE_LEFT) && eff_dx > 0) {
+				int max_dx = coupled->grab_box.width - test_w;
+				if (eff_dx > max_dx) {
+					eff_dx = max_dx;
+					clamped_x = true;
+				}
+			} else if ((coupled->resize_edges & LAB_EDGE_RIGHT) && eff_dx < 0) {
+				int min_dx = -(coupled->grab_box.width - test_w);
+				if (eff_dx < min_dx) {
+					eff_dx = min_dx;
+					clamped_x = true;
+				}
+			}
+
+			if ((coupled->resize_edges & LAB_EDGE_TOP) && eff_dy > 0) {
+				int max_dy = coupled->grab_box.height - test_h;
+				if (eff_dy > max_dy) {
+					eff_dy = max_dy;
+					clamped_y = true;
+				}
+			} else if ((coupled->resize_edges & LAB_EDGE_BOTTOM) && eff_dy < 0) {
+				int min_dy = -(coupled->grab_box.height - test_h);
+				if (eff_dy > min_dy) {
+					eff_dy = min_dy;
+					clamped_y = true;
+				}
+			}
+		}
+
+		if (clamped_x || clamped_y) {
+			int target_w = new_view_geo.width;
+			int target_h = new_view_geo.height;
+			if (clamped_x) {
+				if (server.resize_edges & LAB_EDGE_LEFT) {
+					target_w = server.grab_box.width - eff_dx;
+				} else if (server.resize_edges & LAB_EDGE_RIGHT) {
+					target_w = server.grab_box.width + eff_dx;
+				}
+				new_view_geo.width = target_w;
+			}
+			if (clamped_y) {
+				if (server.resize_edges & LAB_EDGE_TOP) {
+					target_h = server.grab_box.height - eff_dy;
+				} else if (server.resize_edges & LAB_EDGE_BOTTOM) {
+					target_h = server.grab_box.height + eff_dy;
+				}
+				new_view_geo.height = target_h;
+			}
+
+			struct view_size_hints hints = view_get_size_hints(view);
+			view_adjust_size(view, &new_view_geo.width, &new_view_geo.height);
+			if (clamped_x && hints.width_inc > 1) {
+				if (target_w >= server.grab_box.width
+						&& new_view_geo.width > target_w) {
+					new_view_geo.width -= hints.width_inc;
+				} else if (target_w < server.grab_box.width
+						&& new_view_geo.width < target_w) {
+					new_view_geo.width += hints.width_inc;
+				}
+				view_adjust_size(view, &new_view_geo.width, &new_view_geo.height);
+			}
+			if (clamped_y && hints.height_inc > 1) {
+				if (target_h >= server.grab_box.height
+						&& new_view_geo.height > target_h) {
+					new_view_geo.height -= hints.height_inc;
+				} else if (target_h < server.grab_box.height
+						&& new_view_geo.height < target_h) {
+					new_view_geo.height += hints.height_inc;
+				}
+				view_adjust_size(view, &new_view_geo.width, &new_view_geo.height);
+			}
+
+			if (server.resize_edges & LAB_EDGE_TOP) {
+				new_view_geo.y = server.grab_box.y +
+					server.grab_box.height - new_view_geo.height;
+				eff_dy = new_view_geo.y - server.grab_box.y;
+			} else if (server.resize_edges & LAB_EDGE_BOTTOM) {
+				eff_dy = new_view_geo.height - server.grab_box.height;
+			}
+			if (server.resize_edges & LAB_EDGE_LEFT) {
+				new_view_geo.x = server.grab_box.x +
+					server.grab_box.width - new_view_geo.width;
+				eff_dx = new_view_geo.x - server.grab_box.x;
+			} else if (server.resize_edges & LAB_EDGE_RIGHT) {
+				eff_dx = new_view_geo.width - server.grab_box.width;
+			}
+		}
+
+		wl_list_for_each(coupled, &server.coupled_resize_views, link) {
+			struct wlr_box c_geo = coupled->grab_box;
+			if (coupled->resize_edges & LAB_EDGE_TOP) {
+				c_geo.y = coupled->grab_box.y + eff_dy;
+				c_geo.height = coupled->grab_box.height - eff_dy;
+			} else if (coupled->resize_edges & LAB_EDGE_BOTTOM) {
+				c_geo.height = coupled->grab_box.height + eff_dy;
+			}
+
+			if (coupled->resize_edges & LAB_EDGE_LEFT) {
+				c_geo.x = coupled->grab_box.x + eff_dx;
+				c_geo.width = coupled->grab_box.width - eff_dx;
+			} else if (coupled->resize_edges & LAB_EDGE_RIGHT) {
+				c_geo.width = coupled->grab_box.width + eff_dx;
+			}
+
+			view_adjust_size(coupled->view, &c_geo.width, &c_geo.height);
+
+			if (coupled->resize_edges & LAB_EDGE_TOP) {
+				c_geo.y = coupled->grab_box.y +
+					coupled->grab_box.height - c_geo.height;
+			}
+			if (coupled->resize_edges & LAB_EDGE_LEFT) {
+				c_geo.x = coupled->grab_box.x +
+					coupled->grab_box.width - c_geo.width;
+			}
+
+			if (rc.resize_draw_contents) {
+				view_move_resize(coupled->view, c_geo);
+			} else {
+				resize_outlines_update(coupled->view, c_geo);
+			}
+		}
+	}
+
 	if (rc.resize_draw_contents) {
 		view_move_resize(view, new_view_geo);
 	} else {
@@ -1321,6 +1476,12 @@ cursor_finish_button_release(struct seat *seat, uint32_t button)
 			|| server.input_mode == LAB_INPUT_STATE_RESIZE) {
 		if (resize_outlines_enabled(server.grabbed_view)) {
 			resize_outlines_finish(server.grabbed_view);
+		}
+		struct coupled_resize_view *coupled;
+		wl_list_for_each(coupled, &server.coupled_resize_views, link) {
+			if (resize_outlines_enabled(coupled->view)) {
+				resize_outlines_finish(coupled->view);
+			}
 		}
 		/* Exit interactive move/resize mode */
 		interactive_finish(server.grabbed_view);

@@ -71,9 +71,17 @@ view_impl_unmap(struct view *view)
 static bool
 resizing_edge(struct view *view, enum lab_edge edge)
 {
-	return server.input_mode == LAB_INPUT_STATE_RESIZE
-		&& server.grabbed_view == view
-		&& (server.resize_edges & edge);
+	if (server.input_mode != LAB_INPUT_STATE_RESIZE) {
+		return false;
+	}
+	if (server.grabbed_view == view) {
+		return server.resize_edges & edge;
+	}
+	struct coupled_resize_view *coupled = interactive_coupled_from_view(view);
+	if (coupled) {
+		return coupled->resize_edges & edge;
+	}
+	return false;
 }
 
 void

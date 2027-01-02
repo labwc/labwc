@@ -925,18 +925,6 @@ output_config_apply(struct wlr_output_configuration_v1 *config)
 			if (!was_in_layout) {
 				add_output_to_layout(output);
 			}
-
-			struct wlr_box pos = {0};
-			wlr_output_layout_get_box(server.output_layout, o, &pos);
-			if (pos.x != head->state.x || pos.y != head->state.y) {
-				/*
-				 * This overrides the automatic layout
-				 *
-				 * wlr_output_layout_add() in fact means _move()
-				 */
-				wlr_output_layout_add(server.output_layout, o,
-					head->state.x, head->state.y);
-			}
 		} else if (was_in_layout) {
 			regions_evacuate_output(output);
 
@@ -951,6 +939,56 @@ output_config_apply(struct wlr_output_configuration_v1 *config)
 			wlr_scene_output_destroy(output->scene_output);
 			wlr_output_layout_remove(server.output_layout, o);
 			output->scene_output = NULL;
+		}
+	}
+
+	/*
+	 * Keep wlroots' automatic layout intact when every enabled output
+	 * already matches its requested position. However, once any output
+	 * needs manual placement via wlr_output_layout_add(), wlroots moves
+	 * any remaining auto-configured outputs to the right of all manual
+	 * outputs (clobbering their requested positions). Pin all enabled
+	 * outputs in the configuration whenever manual placement is needed
+	 * so the final layout is independent of head iteration order.
+	 */
+	struct wlr_output_configuration_head_v1 *failed_head =
+		success ? NULL : head;
+	bool need_manual_layout = false;
+	wl_list_for_each(head, &config->heads, link) {
+		if (head == failed_head) {
+			break;
+		}
+		if (!head->state.enabled || !wlr_output_layout_get(
+				server.output_layout, head->state.output)) {
+			continue;
+		}
+		struct wlr_box pos = {0};
+		wlr_output_layout_get_box(server.output_layout,
+			head->state.output, &pos);
+		if (pos.x != head->state.x || pos.y != head->state.y) {
+			need_manual_layout = true;
+			break;
+		}
+	}
+
+	if (need_manual_layout) {
+		wl_list_for_each(head, &config->heads, link) {
+			if (head == failed_head) {
+				break;
+			}
+			if (!head->state.enabled || !wlr_output_layout_get(
+					server.output_layout,
+					head->state.output)) {
+				continue;
+			}
+			/*
+			 * This overrides the automatic layout
+			 *
+			 * wlr_output_layout_add() in fact means _move()
+			 */
+			wlr_output_layout_add(server.output_layout,
+				head->state.output,
+				head->state.x, head->state.y);
 		}
 	}
 
